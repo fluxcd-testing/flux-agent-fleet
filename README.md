@@ -1,2 +1,3 @@
 # flux-agent-fleet
-Fleet repo for testing Flux Agent pull requests
+
+Flux configuration of the staging and production clusters.

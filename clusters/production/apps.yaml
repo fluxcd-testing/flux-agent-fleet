@@ -1,0 +1,65 @@
+# Provisions the apps of the cluster. Each app gets a namespace, the service
+# account Flux impersonates there, bound to the admin role in that namespace
+# only, and a source and a Kustomization that sync the app manifests from
+# this repository.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: apps
+  namespace: flux-system
+spec:
+  inputs:
+    - app: frontend
+    - app: backend
+  resources:
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: << inputs.app >>
+        labels:
+          toolkit.fluxcd.io/tenant: << inputs.app >>
+    # The default service account of kustomize-controller and helm-controller.
+    - apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: flux
+        namespace: << inputs.app >>
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: RoleBinding
+      metadata:
+        name: flux-admin
+        namespace: << inputs.app >>
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: admin
+      subjects:
+        - kind: ServiceAccount
+          name: flux
+          namespace: << inputs.app >>
+    - apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata:
+        name: apps
+        namespace: << inputs.app >>
+      spec:
+        interval: 1m
+        url: https://github.com/fluxcd-testing/flux-agent-fleet
+        ref:
+          branch: main
+    - apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: apps
+        namespace: << inputs.app >>
+      spec:
+        interval: 1h
+        retryInterval: 1m
+        timeout: 5m
+        path: ./apps/<< inputs.app >>/production
+        prune: true
+        targetNamespace: << inputs.app >>
+        wait: true
+        sourceRef:
+          kind: GitRepository
+          name: apps
